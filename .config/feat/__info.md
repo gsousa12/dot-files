@@ -43,6 +43,8 @@ Sem exceção, o `feat` decide sozinho:
 - **Comando**: `<pm> run dev`, se não houver usa `<pm> run start`, e se não houver nenhum dos dois o repo não sobe. O `<pm>` vem do lockfile (npm, bun, pnpm ou yarn).
 - **Versão do Node**: se o repo tiver `.nvmrc`, o `feat` respeita via nvm.
 
+O `feat new` aguarda o `git fetch` e a atualização por fast-forward das bases dos repos escolhidos antes de criar as worktrees. A base vem de `--base`, da exceção em `repos.conf` ou da regra automática, nessa ordem. Se a atualização falhar, o comando para e indica o repo.
+
 ### `.env`
 
 Por padrão, o `feat` copia os `.env*` do repo principal para a worktree, menos os `.example`. Para valores diferentes só nas features, crie um template:

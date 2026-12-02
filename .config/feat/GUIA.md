@@ -12,7 +12,7 @@ O `feat` organiza o trabalho **por feature**. Cada feature ganha uma pasta próp
     └── lexxy-register/       ← worktree na branch fix/ERP-1091
 ```
 
-Os repos principais em `~/Development/Lexxy` **não mudam de branch**. Eles continuam na `develop`, e cada feature trabalha na própria pasta.
+Os repos principais em `~/Development/Lexxy` mantêm a branch que já estava aberta, e cada feature trabalha na própria pasta.
 
 > Primeira vez nesta máquina? Faça a instalação do [`__info.md`](./__info.md) e confira com `feat doctor`.
 
@@ -46,12 +46,14 @@ Exemplo: a ERP-1036 precisa mexer em `lexxy-models` e `lexxy-tasks`.
    - digite outro (`tasks`) e aperte **`Tab`**;
    - aperte **`Enter`** para confirmar (`Esc` cancela).
 6. **Aguarde.** O `feat` faz isto sozinho:
-   - atualiza os repos (`git fetch`);
-   - cria a pasta `~/features/ERP-1036` com uma worktree por repo, na branch `feature/ERP-1036`, partindo da `develop` atualizada. Se a branch já existir, no seu computador ou no GitHub, ele usa a existente;
-   - copia o `.env` de cada repo;
+   - faz `git fetch` e atualiza a base de cada repo por fast-forward. Se a base estiver aberta em uma worktree, roda `git pull --ff-only` nela. Se estiver fechada, atualiza a referência local diretamente.
+   - depois que todas as bases foram atualizadas, cria a pasta `~/features/ERP-1036` com uma worktree por repo. As branches novas partem de `origin/<base>` atualizado. Se a branch da feature já existir, no seu computador ou no GitHub, ele usa a existente.
+   - copia o `.env` de cada repo.
    - roda `npm ci` (ou `bun install`) em todos ao mesmo tempo.
 7. **Uma janela nova do Zed abre** com a feature. Trabalhe nela normalmente. O painel de arquivos mostra os repos lado a lado, e o painel git mostra as mudanças de cada um.
 8. **Para subir os serviços, aperte `Alt+Shift+U`.** Um painel abre no centro com todos os serviços da feature rodando (veja [O painel de serviços](#o-painel-de-serviços-mprocs)).
+
+Se um `fetch` ou a atualização da base falhar, o `feat new` interrompe a execução antes de criar qualquer worktree.
 
 O mesmo pelo terminal, num comando só:
 

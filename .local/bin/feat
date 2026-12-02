@@ -86,6 +86,29 @@ resolve_base() { # $1=repo $2=caminho
   printf '%s' "${b#origin/}" | grep . || printf main
 }
 
+sync_repo_base() { # $1=repo $2=caminho $3=base, depois do fetch de origin
+  local name=$1 src=$2 base=$3 wt
+  local local_ref=refs/heads/$base remote_ref=refs/remotes/origin/$base
+  git -C "$src" show-ref --verify -q "$remote_ref" || die "$name: origin/$base não existe"
+  info "$name: atualizando $base…"
+  if git -C "$src" show-ref --verify -q "$local_ref"; then
+    wt=$(git -C "$src" for-each-ref --format='%(worktreepath)' "$local_ref") ||
+      die "$name: falha ao localizar a worktree de $base"
+    if [[ -n $wt ]]; then
+      [[ $(git -C "$wt" symbolic-ref -q HEAD) == "$local_ref" ]] ||
+        die "$name: $base está em uso em $wt. Termine a operação Git e tente novamente."
+      git -C "$wt" pull --quiet --ff-only --no-rebase --no-autostash origin "$local_ref" ||
+        die "$name: falha ao atualizar $base em $wt"
+      return 0
+    fi
+    git -C "$src" merge-base --is-ancestor "$remote_ref" "$local_ref" && return 0
+  fi
+
+  # Atualiza a base sem trocar a branch aberta. O fetch local só permite fast-forward.
+  git -C "$src" fetch --quiet --no-tags --no-write-fetch-head . "$remote_ref:$local_ref" ||
+    die "$name: falha ao atualizar $base por fast-forward"
+}
+
 pkg_manager() {
   if [[ -f $1/bun.lock || -f $1/bun.lockb ]]; then echo bun
   elif [[ -f $1/pnpm-lock.yaml ]]; then echo pnpm
@@ -242,12 +265,20 @@ copy_env() { # override do perfil primeiro; o resto vem do repo principal
   return 0
 }
 
-add_repo() { # $1=nome $2=origem $3=base forçada (opcional). Cria a worktree na feature.
-  local name=$1 src=$2 base dest=$FDIR/$1 wt
+check_repo_destination() { # $1=repo
+  local name=$1 dest=$FDIR/$1
   if grep -q "^$name|" "$FDIR/.feat/repos" 2>/dev/null && [[ -d $dest ]]; then warn "$name já está na feature"; return 1; fi
   [[ -e $dest ]] && { warn "$dest já existe e não é da feature — pulando"; return 1; }
-  git -C "$src" fetch origin --prune --quiet 2>/dev/null || warn "$name: fetch falhou (seguindo offline)"
-  base=${3:-$(resolve_base "$name" "$src")}
+  return 0
+}
+
+add_repo() { # $1=nome $2=origem $3=base já sincronizada (opcional)
+  local name=$1 src=$2 base=${3:-} dest=$FDIR/$1 wt
+  check_repo_destination "$name" || return 1
+  if [[ -z $base ]]; then
+    git -C "$src" fetch origin --prune --quiet 2>/dev/null || warn "$name: fetch falhou (seguindo offline)"
+    base=$(resolve_base "$name" "$src")
+  fi
 
   wt=$(git -C "$src" worktree list --porcelain | awk -v b="branch refs/heads/$BRANCH" '/^worktree /{p=substr($0,10)} $0==b{print p}')
   if [[ -n $wt ]]; then
@@ -297,7 +328,9 @@ open_feature() {
 
 # ── comandos ────────────────────────────────────────────────────────────────
 cmd_new() {
-  local fix=0 base='' open=1 install=1 id='' repos=() q r ans
+  local fix=0 base='' open=1 install=1 id='' repos=() q r ans name src repo_base
+  local pending=() added=()
+  local -A synced_bases=()
   MOVE=0
   while (($#)); do
     case $1 in
@@ -326,15 +359,26 @@ cmd_new() {
     ((${#repos[@]})) || die "Nenhum repo escolhido"
   fi
 
+  info "Feature ${B}$NAME${N} → branch ${C}$BRANCH${N}"
+  for q in "${repos[@]}"; do
+    r=$(resolve_repo "$q")
+    name=${r%%|*} src=${r#*|}
+    check_repo_destination "$name" || continue
+    [[ -z ${synced_bases[$name]:-} ]] || continue
+    info "$name: buscando atualizações em origin…"
+    git -C "$src" fetch origin --prune --quiet || die "$name: fetch de origin falhou"
+    repo_base=${base:-$(resolve_base "$name" "$src")}
+    sync_repo_base "$name" "$src" "$repo_base"
+    synced_bases[$name]=$repo_base
+    pending+=("$r")
+  done
+
   mkdir -p "$FDIR/.feat"
   [[ -f $FDIR/.feat/feature.conf ]] ||
     printf 'NAME=%q\nBRANCH=%q\nPROFILE=%q\n' "$NAME" "$BRANCH" "$PROFILE" >"$FDIR/.feat/feature.conf"
-  info "Feature ${B}$NAME${N} → branch ${C}$BRANCH${N}"
-
-  local added=()
-  for q in "${repos[@]}"; do
-    r=$(resolve_repo "$q")
-    add_repo "${r%%|*}" "${r#*|}" "$base" && added+=("${r%%|*}") || true
+  for r in "${pending[@]}"; do
+    name=${r%%|*} src=${r#*|}
+    add_repo "$name" "$src" "${synced_bases[$name]}" && added+=("$name") || true
   done
   ((install)) && install_deps "${added[@]}"
   write_mprocs || true
@@ -534,6 +578,7 @@ ${B}feat${N} — uma pasta por feature, com uma worktree por repo.
 
   ${B}feat new${N} [id] [repos…] [--fix] [--base X] [--move] [--no-install] [--no-open]
       Cria/expande a feature. Sem argumentos: pergunta o ID e abre o fzf de repos.
+      Atualiza a base de cada repo por fast-forward antes de criar as worktrees.
       A branch já existe? faz checkout. --move traz uma worktree antiga (ex.: Orca).
   ${B}feat add${N} [repos…] [-f id] [--move] [--no-install]   adiciona repos à feature atual
   ${B}feat open${N} [id]                      abre a feature numa janela nova do Zed

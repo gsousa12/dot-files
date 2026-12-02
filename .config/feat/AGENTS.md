@@ -22,6 +22,7 @@ Outside git on purpose: `~/.local/share/feat/<profile>/env/<repo>/` (`.env` temp
 
 ## Behavior contracts (keep these when editing)
 
+- `feat new` fetches `origin` and updates the configured base by fast-forward in all repos being added before creating any feature worktrees. It uses `git pull --ff-only` where the base is checked out and updates the local branch ref directly otherwise. A sync failure aborts `feat new`.
 - Branch resolution in `add_repo`: checked out in another worktree → refuse unless `--move` (then `git worktree move`); local branch → use; `origin/<branch>` → track it; else create from `origin/<base>` with `--no-track`.
 - Never overwrite an existing file when copying env; template dir first, then main repo `.env*` minus `*.example|*.sample|*.template`.
 - Dependencies install in parallel, only where `node_modules` is missing; logs in `.feat/logs/install-<repo>.log`.
