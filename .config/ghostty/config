@@ -7,7 +7,7 @@ font-size = 13
 window-padding-x = 12
 window-padding-y = 10
 window-padding-balance = true
-background-opacity = 0.96
+background-opacity = 1
 cursor-style = bar
 cursor-style-blink = false
 

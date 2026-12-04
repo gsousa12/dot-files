@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/41e761197/extra/schemas/extension.json",
+  "name": "gerador-de-uuid",
+  "title": "Gerador de UUID",
+  "description": "Gere UUIDs v4 e copie os resultados como texto ou JSON.",
+  "author": "gabriel",
+  "license": "MIT",
+  "icon": "extension_icon.png",
+  "categories": ["Developer Tools"],
+  "commands": [
+    {
+      "name": "gerar-uuids",
+      "title": "Gerar UUIDs",
+      "description": "Gere um UUID v4 ou um lote e copie os resultados.",
+      "keywords": ["uuid", "guid", "uuid generator"],
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vicinae/api": "0.31.0",
+    "react": "19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "19.1.17",
+    "typescript": "5.9.2"
+  }
+}
